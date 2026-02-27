@@ -1823,8 +1823,12 @@ class LettaAgentV3(LettaAgentV2):
         client_tool_names = {ct.name for ct in self.client_tools} if self.client_tools else set()
 
         # Build allowed tools from server tools, excluding those overridden by client tools
+        # NOTE: enable_strict_mode is OpenAI-specific (makes all props required + nullable).
+        # For Anthropic, skip it - the Anthropic client handles strict mode differently
+        # (additionalProperties: false + strict: true field, without requiring all props).
+        is_anthropic = self.agent_state.llm_config.model_endpoint_type in ('anthropic', 'bedrock')
         allowed_tools = [
-            enable_strict_mode(t.json_schema, strict=self.agent_state.llm_config.strict)
+            enable_strict_mode(t.json_schema, strict=self.agent_state.llm_config.strict if not is_anthropic else False)
             for t in tools
             if t.name in set(valid_tool_names) and t.name not in client_tool_names
         ]

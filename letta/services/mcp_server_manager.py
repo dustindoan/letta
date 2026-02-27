@@ -1384,8 +1384,30 @@ class MCPServerManager:
             # Callback handler will poll for authorization code and state and update the OAuth session
             await connect_task
 
-            tools = await temp_client.list_tools(serialize=True)
-            yield oauth_stream_event(OauthStreamEvent.SUCCESS, tools=tools)
+            # connect_task is wrapped by safe_create_task which swallows exceptions.
+            # Check if the client was actually initialized (OAuth + connection succeeded).
+            if not temp_client.initialized:
+                # Check if the OAuth session got tokens (user may have authorized but client failed to reconnect)
+                auth_session = await self.get_oauth_session_by_id(session_id, actor)
+                if auth_session and auth_session.access_token_enc:
+                    # Tokens stored but client didn't reconnect — still a success for OAuth purposes
+                    logger.info(f"OAuth tokens stored for session {session_id} but client not initialized; attempting reconnect")
+                    try:
+                        await temp_client.connect_to_server()
+                        tools = await temp_client.list_tools(serialize=True)
+                        yield oauth_stream_event(OauthStreamEvent.SUCCESS, tools=tools)
+                    except Exception as reconnect_error:
+                        logger.warning(f"Reconnect after OAuth failed: {reconnect_error}; yielding success without tools")
+                        yield oauth_stream_event(OauthStreamEvent.SUCCESS, tools=[])
+                else:
+                    # No tokens — user didn't complete authorization in time
+                    yield oauth_stream_event(
+                        OauthStreamEvent.ERROR,
+                        message="OAuth authorization timed out. The user did not complete authorization within 5 minutes. Please try again.",
+                    )
+            else:
+                tools = await temp_client.list_tools(serialize=True)
+                yield oauth_stream_event(OauthStreamEvent.SUCCESS, tools=tools)
 
         except Exception as e:
             logger.error(f"Error triggering OAuth flow: {e}")

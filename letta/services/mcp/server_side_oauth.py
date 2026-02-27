@@ -75,16 +75,21 @@ class ServerSideOAuth(OAuth):
         self._url_callback = url_callback
         self._exclude_resource_param = exclude_resource_param
 
-        # Initialize parent OAuth class (this creates FileTokenStorage internally)
+        # Initialize parent OAuth class
         super().__init__(
             mcp_url=mcp_url,
             scopes=scopes,
             client_name="Letta",
         )
 
-        # Replace the file-based storage with database storage
-        # This must be done after super().__init__ since it creates the context
-        self.context.storage = DatabaseTokenStorage(session_id, mcp_manager, actor)
+        # Replace in-memory storage with database storage.
+        # fastmcp v3 uses both self.context.storage (inherited from OAuthClientProvider)
+        # and self.token_storage_adapter (used directly by OAuth for some code paths).
+        # Both must point to database storage for tokens to persist.
+        db_storage = DatabaseTokenStorage(session_id, mcp_manager, actor)
+        self.context.storage = db_storage
+        if hasattr(self, "token_storage_adapter"):
+            self.token_storage_adapter = db_storage
 
         # Override redirect URI in client metadata to use our web app's callback
         self.context.client_metadata.redirect_uris = [AnyHttpUrl(redirect_uri)]

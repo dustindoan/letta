@@ -1225,3 +1225,4 @@ class MCPManager:
                     await connect_task
                 except asyncio.CancelledError:
                     pass
+

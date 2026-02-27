@@ -28,6 +28,7 @@ async def count_tokens(actor: User, llm_config: LLMConfig, messages: List[Messag
         model_endpoint_type=llm_config.model_endpoint_type,
         model=llm_config.model,
         actor=actor,
+        llm_config=llm_config,
     )
     converted_messages = token_counter.convert_messages(messages)
     tokens = await token_counter.count_message_tokens(converted_messages)

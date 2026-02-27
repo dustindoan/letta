@@ -41,9 +41,10 @@ class TokenCounter(ABC):
 class AnthropicTokenCounter(TokenCounter):
     """Token counter using Anthropic's API"""
 
-    def __init__(self, anthropic_client: AnthropicClient, model: str):
+    def __init__(self, anthropic_client: AnthropicClient, model: str, llm_config: Optional["LLMConfig"] = None):
         self.client = anthropic_client
         self.model = model
+        self.llm_config = llm_config
 
     @trace_method
     @async_redis_cache(
@@ -54,7 +55,7 @@ class AnthropicTokenCounter(TokenCounter):
     async def count_text_tokens(self, text: str) -> int:
         if not text:
             return 0
-        return await self.client.count_tokens(model=self.model, messages=[{"role": "user", "content": text}])
+        return await self.client.count_tokens(model=self.model, messages=[{"role": "user", "content": text}], llm_config=self.llm_config)
 
     @trace_method
     @async_redis_cache(
@@ -66,7 +67,7 @@ class AnthropicTokenCounter(TokenCounter):
     async def count_message_tokens(self, messages: List[Dict[str, Any]]) -> int:
         if not messages:
             return 0
-        return await self.client.count_tokens(model=self.model, messages=messages)
+        return await self.client.count_tokens(model=self.model, messages=messages, llm_config=self.llm_config)
 
     @trace_method
     @async_redis_cache(
@@ -78,7 +79,7 @@ class AnthropicTokenCounter(TokenCounter):
     async def count_tool_tokens(self, tools: List[OpenAITool]) -> int:
         if not tools:
             return 0
-        return await self.client.count_tokens(model=self.model, tools=tools)
+        return await self.client.count_tokens(model=self.model, tools=tools, llm_config=self.llm_config)
 
     def convert_messages(self, messages: List[Any]) -> List[Dict[str, Any]]:
         return Message.to_anthropic_dicts_from_list(messages, current_model=self.model)
@@ -270,6 +271,7 @@ def create_token_counter(
     model: Optional[str] = None,
     actor: "User" = None,
     agent_id: Optional[str] = None,
+    llm_config: Optional["LLMConfig"] = None,
 ) -> "TokenCounter":
     """
     Factory function to create the appropriate token counter based on model configuration.
@@ -299,7 +301,7 @@ def create_token_counter(
     elif use_anthropic:
         anthropic_client = LLMClient.create(provider_type=ProviderType.anthropic, actor=actor)
         counter_model = model if model_endpoint_type == "anthropic" else None
-        token_counter = AnthropicTokenCounter(anthropic_client, counter_model)
+        token_counter = AnthropicTokenCounter(anthropic_client, counter_model, llm_config=llm_config)
         logger.debug(
             f"Using AnthropicTokenCounter for agent_id={agent_id}, model={counter_model}, "
             f"model_endpoint_type={model_endpoint_type}, "

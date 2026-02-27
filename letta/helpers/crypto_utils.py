@@ -38,6 +38,7 @@ PLAINTEXT_PREFIXES = (
     "ABIA",  # AWS STS tokens
     "ACCA",  # AWS CloudFront
     "ASIA",  # AWS temporary credentials
+    "eyJ",  # JWTs (base64 JSON, e.g. OAuth access/refresh tokens)
 )
 
 

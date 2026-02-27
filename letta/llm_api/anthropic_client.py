@@ -786,11 +786,15 @@ class AnthropicClient(LLMClientBase):
         return data
 
     async def count_tokens(
-        self, messages: List[dict] | None = None, model: str | None = None, tools: List[OpenAITool] | None = None
+        self, messages: List[dict] | None = None, model: str | None = None, tools: List[OpenAITool] | None = None, llm_config: "LLMConfig | None" = None
     ) -> int:
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        # Use the default client; token counting is lightweight and does not require BYOK overrides
-        client = anthropic.AsyncAnthropic()
+        # Use BYOK-aware client when llm_config is available (e.g. BYOK providers where
+        # ANTHROPIC_API_KEY env var is empty and the key lives in the database).
+        if llm_config and self.actor:
+            client = await self._get_anthropic_client_async(llm_config, async_client=True)
+        else:
+            client = anthropic.AsyncAnthropic()
         if messages and len(messages) == 0:
             messages = None
         if tools and len(tools) > 0:

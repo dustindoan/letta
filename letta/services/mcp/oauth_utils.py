@@ -89,6 +89,10 @@ class DatabaseTokenStorage(TokenStorage):
         )
         await self.mcp_manager.update_oauth_session(self.session_id, session_update, self.actor)
 
+    async def clear(self) -> None:
+        """Clear stored tokens. No-op for database storage (managed by session lifecycle)."""
+        pass
+
 
 class MCPOAuthSession:
     """Legacy OAuth session class - deprecated, use mcp_manager directly."""

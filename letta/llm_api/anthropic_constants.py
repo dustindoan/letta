@@ -21,6 +21,15 @@ ANTHROPIC_STRICT_MODE_ALLOWLIST = {
     "ExitPlanMode",  # no params
     "Skill",  # 1 required, 1 optional array
     "conversation_search",  # 1 required, 4 simple optional
+    # Letta core memory tools (needed for tool rules enforcement)
+    "send_message",  # 1 required param (message: str) - 0 optional
+    "memory_replace",  # 3 required params - 0 optional
+    "memory_insert",  # 2 required, 1 optional
+    "memory_rethink",  # 2 required params - 0 optional
+    "archival_memory_insert",  # 1 required, 1 optional
+    "archival_memory_search",  # 1 required, 5 optional
+    # NOTE: "memory" excluded (9 optional params) and "web_search" excluded (8 optional params)
+    # Anthropic strict mode has a 24 optional parameter limit across ALL strict tools
 }
 
 # Maximum number of tools that can use strict mode in a single request

@@ -546,7 +546,14 @@ def package_initial_message_sequence(
 
 
 def check_supports_structured_output(model: str, tool_rules: List[ToolRule]) -> bool:
-    if model not in STRUCTURED_OUTPUT_MODELS:
+    # Check OpenAI models via exact match
+    is_supported = model in STRUCTURED_OUTPUT_MODELS
+    # Check Anthropic models via substring match (handles various naming conventions)
+    if not is_supported:
+        model_lower = model.lower()
+        anthropic_structured_models = ["sonnet-4-5", "opus-4-1", "opus-4-5", "opus-4-6", "haiku-4-5"]
+        is_supported = any(m in model_lower for m in anthropic_structured_models)
+    if not is_supported:
         if len(ToolRulesSolver(tool_rules=tool_rules).init_tool_rules) > 1:
             raise ValueError("Multiple initial tools are not supported for non-structured models. Please use only one initial tool rule.")
         return False

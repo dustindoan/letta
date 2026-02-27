@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any, Dict, Optional
 
 from letta.constants import MCP_TOOL_TAG_NAME_PREFIX
@@ -17,6 +18,10 @@ logger = get_logger(__name__)
 # MCP error class names that represent expected user-facing errors
 # These are checked by class name to avoid import dependencies on fastmcp/mcp packages
 MCP_EXPECTED_ERROR_CLASSES = {"McpError", "ToolError"}
+
+# Timeout for MCP tool execution (seconds).
+# Prevents indefinite hangs from MCP transport issues (e.g., auth lock bugs).
+MCP_TOOL_TIMEOUT_SECONDS = 60
 
 
 class ExternalMCPToolExecutor(ToolExecutor):
@@ -48,20 +53,42 @@ class ExternalMCPToolExecutor(ToolExecutor):
             agent_id = agent_state.id
 
         try:
-            function_response, success = await mcp_manager.execute_mcp_server_tool(
-                mcp_server_name=mcp_server_name,
-                tool_name=function_name,
-                tool_args=function_args,
-                environment_variables=environment_variables,
-                actor=actor,
-                agent_id=agent_id,
+            function_response, success = await asyncio.wait_for(
+                mcp_manager.execute_mcp_server_tool(
+                    mcp_server_name=mcp_server_name,
+                    tool_name=function_name,
+                    tool_args=function_args,
+                    environment_variables=environment_variables,
+                    actor=actor,
+                    agent_id=agent_id,
+                ),
+                timeout=MCP_TOOL_TIMEOUT_SECONDS,
             )
 
             return ToolExecutionResult(
                 status="success" if success else "error",
                 func_return=function_response,
             )
+        except asyncio.TimeoutError:
+            logger.warning(f"MCP tool '{function_name}' on server '{mcp_server_name}' timed out after {MCP_TOOL_TIMEOUT_SECONDS}s")
+            return ToolExecutionResult(
+                status="error",
+                func_return=f"Tool '{function_name}' timed out after {MCP_TOOL_TIMEOUT_SECONDS} seconds. The external service may be slow or unresponsive.",
+            )
         except Exception as e:
+            # Connection errors (401 Unauthorized, server unreachable) mean the service
+            # needs OAuth authorization. Return a friendly error so the agent can use
+            # connect_service to initiate the OAuth flow with a proper short URL.
+            if isinstance(e, (ConnectionError, OSError)) or "ConnectError" in e.__class__.__name__:
+                logger.info(f"MCP connection failed for '{function_name}' on server '{mcp_server_name}' (needs OAuth): {e}")
+                return ToolExecutionResult(
+                    status="error",
+                    func_return=(
+                        f"Connection to {mcp_server_name} failed — the service likely needs authorization. "
+                        f"Use connect_service to initiate the OAuth flow for {mcp_server_name}."
+                    ),
+                )
+
             # Check if this is an expected MCP error (ToolError, McpError)
             # These are user-facing errors from the external MCP server (e.g., "No connected account found")
             # We handle them gracefully instead of letting them propagate as exceptions
