@@ -1349,6 +1349,9 @@ class MCPServerManager:
             )
             raise HTTPException(status_code=400, detail="No redirect URI found")
 
+        # Signal when redirect_handler has stored the authorization URL
+        auth_url_event = asyncio.Event()
+
         # Create ServerSideOAuth for FastMCP client
         oauth = ServerSideOAuth(
             mcp_url=request.server_url,
@@ -1356,7 +1359,7 @@ class MCPServerManager:
             mcp_manager=self,
             actor=actor,
             redirect_uri=redirect_uri,
-            url_callback=None,  # URL is stored by redirect_handler
+            url_callback=lambda _url: auth_url_event.set(),
             logo_uri=logo_uri,
         )
 
@@ -1370,7 +1373,11 @@ class MCPServerManager:
             # This will trigger the OAuth flow and the redirect_handler will save the authorization URL to database
             connect_task = safe_create_task(temp_client.connect_to_server(), label="mcp_oauth_connect")
 
-            # Give the OAuth flow time to trigger and save the URL
+            # Wait for redirect_handler to signal the URL is stored, then give the DB a moment to commit
+            try:
+                await asyncio.wait_for(auth_url_event.wait(), timeout=10.0)
+            except asyncio.TimeoutError:
+                pass
             await asyncio.sleep(1.0)
 
             # Fetch the authorization URL from database and yield state to client to proceed with handling authorization URL
