@@ -270,6 +270,37 @@ class ToolRulesSolver(BaseModel):
 
         return violated_rules
 
+    def get_force_tool_call_name(self) -> str | None:
+        """
+        Return the name of the tool that should be forced, or None if no forcing is needed.
+
+        This replaces the previous pattern of using should_force_tool_call() (bool) combined
+        with len(valid_tools)==1 to infer which tool to force. The solver knows directly which
+        tool the rules require — deriving it from the valid tools count breaks when client-side
+        tools inflate the list.
+        """
+        # At the start with init rules, force the (first) init tool
+        if not self.tool_call_history and self.init_tool_rules:
+            return self.init_tool_rules[0].tool_name
+
+        # Check if any constrained child/parent rule is active
+        if self.tool_call_history:
+            last_tool = self.tool_call_history[-1]
+
+            for rule in self.child_based_tool_rules:
+                if rule.requires_force_tool_call and rule.tool_name == last_tool:
+                    # Child rules specify which children are valid; if exactly one, force it
+                    children = rule.children if hasattr(rule, 'children') else []
+                    if len(children) == 1:
+                        return children[0]
+                    return None  # multiple children — can't pick one
+
+            for rule in self.parent_tool_rules:
+                if rule.requires_force_tool_call and rule.tool_name == last_tool:
+                    return None  # parent rules filter, don't specify a single target
+
+        return None
+
     def should_force_tool_call(self) -> bool:
         """
         Determine if a tool call should be forced (using 'required' instead of 'auto') based on active constrained tool rules.
@@ -277,22 +308,4 @@ class ToolRulesSolver(BaseModel):
         Returns:
             bool: True if a constrained tool rule is currently active, False otherwise
         """
-        # check if we're at the start with init rules
-        if not self.tool_call_history and self.init_tool_rules:
-            return True
-
-        # check if any constrained rule is currently active
-        if self.tool_call_history:
-            last_tool = self.tool_call_history[-1]
-
-            # check child-based rules (ChildToolRule, ConditionalToolRule)
-            for rule in self.child_based_tool_rules:
-                if rule.requires_force_tool_call and rule.tool_name == last_tool:
-                    return True
-
-            # check parent rules, `requires_force_tool_call` for safety in case this gets expanded
-            for rule in self.parent_tool_rules:
-                if rule.requires_force_tool_call and rule.tool_name == last_tool:
-                    return True
-
-        return False
+        return self.get_force_tool_call_name() is not None

@@ -488,7 +488,9 @@ class LettaAgentV2(BaseAgentV2):
                 )
 
                 messages = await self._refresh_messages(messages)
-                force_tool_call = valid_tools[0]["name"] if len(valid_tools) == 1 else None
+                _forced = self.tool_rules_solver.get_force_tool_call_name()
+                valid_tool_name_set = {t["name"] for t in valid_tools}
+                force_tool_call = _forced if _forced and _forced in valid_tool_name_set else None
                 for llm_request_attempt in range(summarizer_settings.max_summarizer_retries + 1):
                     try:
                         request_data = self.llm_client.build_request_data(
