@@ -101,6 +101,7 @@ from letta.services.step_manager import StepManager
 from letta.services.telemetry_manager import TelemetryManager
 from letta.services.tool_executor.tool_execution_manager import ToolExecutionManager
 from letta.services.tool_manager import ToolManager
+from letta.services.api_key_manager import ApiKeyManager
 from letta.services.user_manager import UserManager
 from letta.settings import DatabaseChoice, model_settings, settings, tool_settings
 from letta.streaming_interface import AgentChunkStreamingInterface
@@ -148,6 +149,7 @@ class SyncServer(object):
         self.organization_manager = OrganizationManager()
         self.passage_manager = PassageManager()
         self.user_manager = UserManager()
+        self.api_key_manager = ApiKeyManager()
         self.tool_manager = ToolManager()
         self.mcp_manager = MCPManager()
         self.mcp_server_manager = MCPServerManager()

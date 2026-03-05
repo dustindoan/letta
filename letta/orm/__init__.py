@@ -1,4 +1,5 @@
 from letta.orm.agent import Agent as Agent
+from letta.orm.api_key import ApiKey as ApiKey
 from letta.orm.agents_tags import AgentsTags as AgentsTags
 from letta.orm.archive import Archive as Archive
 from letta.orm.archives_agents import ArchivesAgents as ArchivesAgents

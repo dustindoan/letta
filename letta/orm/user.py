@@ -8,6 +8,7 @@ from letta.schemas.user import User as PydanticUser
 
 if TYPE_CHECKING:
     from letta.orm import Job, Organization
+    from letta.orm.api_key import ApiKey as ApiKeyModel
 
 
 class User(SqlalchemyBase, OrganizationMixin):
@@ -23,6 +24,6 @@ class User(SqlalchemyBase, OrganizationMixin):
     jobs: Mapped[List["Job"]] = relationship(
         "Job", back_populates="user", doc="the jobs associated with this user.", cascade="all, delete-orphan"
     )
-
-    # TODO: Add this back later potentially
-    # tokens: Mapped[List["Token"]] = relationship("Token", back_populates="user", doc="the tokens associated with this user.")
+    api_keys: Mapped[List["ApiKeyModel"]] = relationship(
+        "ApiKey", doc="the API keys associated with this user.", cascade="all, delete-orphan"
+    )

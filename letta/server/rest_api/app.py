@@ -112,8 +112,9 @@ from letta.server.global_exception_handler import setup_global_exception_handler
 # NOTE(charles): these are extra routes that are not part of v1 but we still need to mount to pass tests
 from letta.server.rest_api.auth.index import setup_auth_router  # TODO: probably remove right?
 from letta.server.rest_api.interface import StreamingServerInterface
-from letta.server.rest_api.middleware import CheckPasswordMiddleware, LoggingMiddleware, RequestIdMiddleware
+from letta.server.rest_api.middleware import ApiKeyResolverMiddleware, CheckPasswordMiddleware, LoggingMiddleware, RequestIdMiddleware
 from letta.server.rest_api.routers.v1 import ROUTERS as v1_routes
+from letta.server.rest_api.routers.v1.api_keys import router as api_keys_router
 from letta.server.rest_api.routers.v1.organizations import router as organizations_router
 from letta.server.rest_api.routers.v1.users import router as users_router  # TODO: decide on admin
 from letta.server.rest_api.static_files import mount_static_files
@@ -779,6 +780,10 @@ def create_application() -> "FastAPI":
         print(f"▶ Using secure mode with password: {random_password}")
         app.add_middleware(CheckPasswordMiddleware, password=random_password)
 
+    # API key resolver — added after CheckPassword so it wraps it (runs first).
+    # Resolves sk-let-* bearer tokens to user_ids and sets api_key_authenticated flag.
+    app.add_middleware(ApiKeyResolverMiddleware, api_key_manager=server.api_key_manager)
+
     # Add reverse proxy middleware to handle X-Forwarded-* headers
     # app.add_middleware(ReverseProxyMiddleware, base_path=settings.server_base_path)
 
@@ -840,6 +845,7 @@ def create_application() -> "FastAPI":
     # admin/users
     app.include_router(users_router, prefix=ADMIN_PREFIX)
     app.include_router(organizations_router, prefix=ADMIN_PREFIX)
+    app.include_router(api_keys_router, prefix=ADMIN_PREFIX)
 
     # /api/auth endpoints
     app.include_router(setup_auth_router(server, interface, random_password), prefix=API_PREFIX)
